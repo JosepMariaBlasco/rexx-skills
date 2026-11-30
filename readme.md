@@ -40,7 +40,8 @@ Works with: Claude.
 [**rexxhttp**](rexxhttp.md) — Serve ooRexx rexxlets over Apache with
 [the RexxHTTP processor](https://rexx.epbcn.com/rexxhttp/).
 Requires [`oorexx-run`](oorexx-run.md);
-covers the automated installer and the installation by hand,
+covers the automated installer of RexxHTTP for Education and the
+installation by hand,
 verification with curl and the package's integration suite,
 the request/response API (arguments, cookies, lazy headers, errors and redirects),
 and the traps that bite when writing rexxlets

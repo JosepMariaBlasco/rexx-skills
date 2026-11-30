@@ -2,22 +2,25 @@
 name: rexxhttp
 description: >
   How to install RexxHTTP (ooRexx rexxlets served by Apache over CGI),
-  with its automated installer or by hand, verify it, and write
-  rexxlets: the request/response API, lazy headers, and the traps.
+  by hand or with the automated installer of RexxHTTP for Education,
+  verify it, and write rexxlets: the request/response API, lazy
+  headers, and the traps.
   Read this whenever you need to serve ooRexx programs as web pages.
 ---
 
 # RexxHTTP — Serving Rexxlets
 
-> **This skill targets RexxHTTP 1.0** (the package
-> `rexxhttp-latest.zip`; its manual, `rexxhttp.pdf`), which needs
-> **ooRexx 5.3.0 r13572 or later** (the first revision that carries
-> the Rexx Parser, which RexxHTTP highlights with; the installer
-> refuses older interpreters) and **Apache 2.4** with the `cgid` (or
-> `cgi`) and `actions` modules. Every step below was run on 21 October
-> 2026 on Ubuntu 24.04, Apache 2.4.58, ooRexx 5.3.0 r13282; the
-> automated installer (2a) again on 28 November 2026 with the package
-> of that day and ooRexx 5.3.0 r13591.
+> **This skill targets RexxHTTP 1.0**, which since 30 November 2026
+> comes as two packages: **RexxHTTP** (`rexxhttp-latest.zip`: the
+> processor and its test suite) and **RexxHTTP for Education**
+> (`rexxhttp-education-latest.zip`: the same processor with an
+> automated installer, a sample site, examples and the manual,
+> `rexxhttp.pdf`). Both need **ooRexx 5.3.0 r13704 or later** (the
+> installer refuses older interpreters; ooRexx carries the Rexx Parser,
+> which the sample site highlights with, since r13572) and **Apache
+> 2.4** with the `cgid` (or `cgi`) and `actions` modules. Every step
+> below was run on 30 November 2026 with the packages of that day, on
+> Ubuntu 24.04, Apache 2.4.58, ooRexx 5.3.0 r13704.
 >
 > **Requires `oorexx-run`** (ooRexx installed, `rexx -v` works).
 > Apache is installed here, by the installer or by hand.
@@ -39,33 +42,51 @@ flush (normally the processor's, when the rexxlet ends).
 
 The pipeline: Apache's `Action` routes a request for a rexxlet to the
 processor, `RexxHTTP.rex`, which builds the two objects, runs the
-rexxlet, and flushes. The manual (`rexxhttp.pdf`, in the package) is
-the reference; this skill follows its *Installation* chapter.
+rexxlet, and flushes. The manual (`rexxhttp.pdf`, in the Education
+package) is the reference; this skill follows its *Installation*
+chapter.
 
 ## 1. Get the package
+
+Which one depends on what you want. To try RexxHTTP on a machine
+without Apache, with a site to explore, take **RexxHTTP for
+Education** and install it with its installer (2a):
+
+```bash
+curl -sO https://rexx.epbcn.com/rexxhttp-education/rexxhttp-education-latest.zip
+unzip -qo rexxhttp-education-latest.zip -d /tmp/rexxhttp-education
+```
+
+`install/` holds the automated installer; `src/`, a copy of the
+processor; `examples/`, `bin/`, `css/` and `js/`, the sample site;
+`rexxhttp.pdf`, the manual.
+
+To add RexxHTTP to an Apache that is already there, or to place each
+piece yourself, take **RexxHTTP**, the processor alone, and install it
+by hand (2b):
 
 ```bash
 curl -sO https://rexx.epbcn.com/rexxhttp/rexxhttp-latest.zip
 unzip -qo rexxhttp-latest.zip -d /tmp/rexxhttp
 ```
 
-`src/` holds the processor and its classes; `install/` the automated
-installer; `examples/` the examples; `tests/http/` the integration
-suite.
+`src/` holds the processor and its classes; `tests/http/`, the
+integration suite (3). It has no installer and no sample site.
 
 ## 2a. Install with the automated installer (a clean machine)
 
-For a machine **without Apache**: it installs Apache, deploys
-RexxHTTP, plants a welcome page and the examples, and checks that the
-result serves a request. If Apache is already installed, it stops
-without changing anything: install by hand (2b).
+The installer of RexxHTTP for Education, for a machine **without
+Apache**: it installs Apache, deploys RexxHTTP, plants the sample site
+(a welcome page and the examples), and checks that the result serves a
+request. If Apache is already installed, it stops without changing
+anything: install by hand (2b).
 
 ```bash
-cd /tmp/rexxhttp/install
+cd /tmp/rexxhttp-education/install
 rexx install --yes          # --yes: no prompts; --help lists the options
 ```
 
-It ends with `SUCCESS: a minimal RexxHTTP installation is up and
+It ends with `SUCCESS: RexxHTTP for Education is installed and
 running`. Check it:
 
 ```bash
@@ -163,24 +184,27 @@ curl -s http://localhost/        # → Hola, mundo
 
 **`REXXHTTP_BASE` and `REXXHTTP_URLBASE`** (`SetEnv` in the
 `<Directory>`) matter only when a rexxlet is reached as an *action* for
-a resource that lives elsewhere (as the installer's Markdown renderer
-is). `BASE` is the zone's root on disk; `URLBASE` is the URL prefix in
-front of it that `BASE` does not already include: `*` when there is
-none (the document root), `/prefix` for a subdirectory or an `Alias`.
+a resource that lives elsewhere (as the Markdown renderer of the
+sample site is). `BASE` is the zone's root on disk; `URLBASE` is the
+URL prefix in front of it that `BASE` does not already include: `*`
+when there is none (the document root), `/prefix` for a subdirectory
+or an `Alias`.
 Never leave `URLBASE` empty: with `BASE` set, an empty `URLBASE` is a
 500. The manual's table *Three installation geometries* has the cases.
 
 ## 3. Verify with the integration suite
 
-The package's own suite stands up a throwaway Apache montage, runs
-182 tests through Apache and curl, and removes what it created.
+The suite is in the RexxHTTP package (not in Education's). It stands
+up a throwaway Apache montage, runs 188 tests through Apache and curl,
+then stops Apache and removes the configuration it wrote (its fixtures
+stay, in `/var/www/html/test/` and `/var/www/html/RexxHTTP/`).
 **Stop Apache first**: the runner starts Apache with `apachectl start`,
 which does nothing to a server that is already running, so its
-configuration is never loaded and most tests fail (151 of 182).
+configuration is never loaded and most tests fail (156 of 188).
 
 ```bash
 service apache2 stop
-cd /tmp/rexxhttp && rexx tests/http/RunHTTPTests.rex   # → Tests ran: 182, Failures: 0
+cd /tmp/rexxhttp && rexx tests/http/RunHTTPTests.rex   # → Tests ran: 188, Failures: 0
 ```
 
 ## Writing rexxlets
