@@ -26,7 +26,11 @@ official books (cover, colours, admonitions).
 > `tools/bldoc_orx` (last changed in SVN r13574), FOP 2.8 and
 > docbook-xsl 1.79.2: the RexxHTTP manual (83 pages of PDF, 183 HTML
 > pages) built with no errors, with the parser of ooRexx alone and with
-> a Rexx Parser release on `REXX_PATH`.
+> a Rexx Parser release on `REXX_PATH`. Again on 30 November 2026 with
+> ooRexx 5.3.0 r13704 (SourceForge's `.deb`) and `tools/bldoc_orx` at
+> SVN r13721 (last changed in r13597), with the parser of ooRexx alone:
+> the two RexxHTTP books (58 and 40 pages of PDF, 146 and 58 HTML
+> pages), with no errors.
 >
 > **Requires `oorexx-run`** (the whole toolchain runs on ooRexx). If a
 > book builds railroad diagrams from EBNF, that is a separate step: see
