@@ -149,11 +149,11 @@ chmod +x /usr/lib/cgi-bin/RexxHTTP.rex
 That is six files today: `RexxHTTP.rex`, `HTTP.Request.cls`,
 `HTTP.Response.cls`, `HTTP.OutputStream.cls`, `HTTP.Cookie.cls`, and
 `RexxHTTP.CommonRoutines.cls` (an empty home for helper routines; the
-manual counts five, because the processor does not need that one). `RexxHTTP.rex` starts with
-`#!/usr/bin/env rexx`, so `rexx` must be on the `PATH` Apache gives
-its CGI programs (it is, with SourceForge's `.deb`, which installs
-`/usr/local/bin/rexx`); if not, pin the shebang to the interpreter's
-absolute path.
+manual counts five, because the processor does not need that one).
+`RexxHTTP.rex` starts with `#!/usr/bin/env rexx`, so `rexx` must be on
+the `PATH` Apache gives its CGI programs (it is, with SourceForge's
+`.deb`, which installs `/usr/local/bin/rexx`); if not, pin the shebang
+to the interpreter's absolute path.
 
 **Which files are rexxlets.** The handler is declared once, and each
 rexxlet is whitelisted by name; everything else in the directory is
