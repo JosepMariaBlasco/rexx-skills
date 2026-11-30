@@ -12,10 +12,11 @@ description: >
 
 > **This skill targets RexxHTTP 1.0**, which since 30 November 2026
 > comes as two packages: **RexxHTTP** (`rexxhttp-latest.zip`: the
-> processor and its test suite) and **RexxHTTP for Education**
-> (`rexxhttp-education-latest.zip`: the same processor with an
-> automated installer, a sample site, examples and the manual,
-> `rexxhttp.pdf`). Both need **ooRexx 5.3.0 r13704 or later** (the
+> processor, its test suite and the reference manual, `rexxhttp.pdf`)
+> and **RexxHTTP for Education** (`rexxhttp-education-latest.zip`: the
+> same processor with an automated installer, a sample site, examples
+> and a book of its own, `rexxhttp-education.pdf`, with the
+> tutorials). Both need **ooRexx 5.3.0 r13704 or later** (the
 > installer refuses older interpreters; ooRexx carries the Rexx Parser,
 > which the sample site highlights with, since r13572) and **Apache
 > 2.4** with the `cgid` (or `cgi`) and `actions` modules. Every step
@@ -42,9 +43,11 @@ flush (normally the processor's, when the rexxlet ends).
 
 The pipeline: Apache's `Action` routes a request for a rexxlet to the
 processor, `RexxHTTP.rex`, which builds the two objects, runs the
-rexxlet, and flushes. The manual (`rexxhttp.pdf`, in the Education
-package) is the reference; this skill follows its *Installation*
-chapter.
+rexxlet, and flushes. The manual (`rexxhttp.pdf`, in the RexxHTTP
+package, and <https://rexx.epbcn.com/rexxhttp/book/index.html>) is the
+reference; section 2b follows its *Installation* chapter. The book of
+RexxHTTP for Education (`rexxhttp-education.pdf`, and `book/` in its
+package) has the tutorials and describes the installer of 2a.
 
 ## 1. Get the package
 
@@ -59,7 +62,7 @@ unzip -qo rexxhttp-education-latest.zip -d /tmp/rexxhttp-education
 
 `install/` holds the automated installer; `src/`, a copy of the
 processor; `examples/`, `bin/`, `css/` and `js/`, the sample site;
-`rexxhttp.pdf`, the manual.
+`rexxhttp-education.pdf` and `book/`, its book.
 
 To add RexxHTTP to an Apache that is already there, or to place each
 piece yourself, take **RexxHTTP**, the processor alone, and install it
@@ -71,7 +74,8 @@ unzip -qo rexxhttp-latest.zip -d /tmp/rexxhttp
 ```
 
 `src/` holds the processor and its classes; `tests/http/`, the
-integration suite (3). It has no installer and no sample site.
+integration suite (3); `rexxhttp.pdf` and `book/`, the manual. It has
+no installer and no sample site.
 
 ## 2a. Install with the automated installer (a clean machine)
 
@@ -145,7 +149,7 @@ chmod +x /usr/lib/cgi-bin/RexxHTTP.rex
 That is six files today: `RexxHTTP.rex`, `HTTP.Request.cls`,
 `HTTP.Response.cls`, `HTTP.OutputStream.cls`, `HTTP.Cookie.cls`, and
 `RexxHTTP.CommonRoutines.cls` (an empty home for helper routines; the
-manual still says five files). `RexxHTTP.rex` starts with
+manual counts five, because the processor does not need that one). `RexxHTTP.rex` starts with
 `#!/usr/bin/env rexx`, so `rexx` must be on the `PATH` Apache gives
 its CGI programs (it is, with SourceForge's `.deb`, which installs
 `/usr/local/bin/rexx`); if not, pin the shebang to the interpreter's
