@@ -21,7 +21,9 @@ description: >
 > which the sample site highlights with, since r13572) and **Apache
 > 2.4** with the `cgid` (or `cgi`) and `actions` modules. Every step
 > below was run on 30 November 2026 with the packages of that day, on
-> Ubuntu 24.04, Apache 2.4.58, ooRexx 5.3.0 r13704.
+> Ubuntu 24.04, Apache 2.4.58, ooRexx 5.3.0 r13704; the installer (2a)
+> and the suite (3) again on 1 December 2026, with the packages of that
+> day.
 >
 > **Requires `oorexx-run`** (ooRexx installed, `rexx -v` works).
 > Apache is installed here, by the installer or by hand.
@@ -209,16 +211,16 @@ Never leave `URLBASE` empty: with `BASE` set, an empty `URLBASE` is a
 ## 3. Verify with the integration suite
 
 The suite is in the RexxHTTP package (not in Education's). It stands
-up a throwaway Apache montage, runs 188 tests through Apache and curl,
+up a throwaway Apache montage, runs 197 tests through Apache and curl,
 then stops Apache and removes the configuration it wrote (its fixtures
 stay, in `/var/www/html/test/` and `/var/www/html/RexxHTTP/`).
 **Stop Apache first**: the runner starts Apache with `apachectl start`,
 which does nothing to a server that is already running, so its
-configuration is never loaded and most tests fail (156 of 188).
+configuration is never loaded and most tests fail (164 of 197).
 
 ```bash
 service apache2 stop
-cd /tmp/rexxhttp && rexx tests/http/RunHTTPTests.rex   # → Tests ran: 188, Failures: 0
+cd /tmp/rexxhttp && rexx tests/http/RunHTTPTests.rex   # → Tests ran: 197, Failures: 0
 ```
 
 ## Writing rexxlets
@@ -248,7 +250,9 @@ Say "Hello, world"
   header assignment raises an error.
 - **Errors and redirects**, as the last statement:
   `Exit .response~error(404, "no such record")`,
-  `Exit .response~redirect("/elsewhere/")` (302 by default).
+  `Exit .response~redirect("/elsewhere/")` (302 by default). Both discard
+  the body written so far, and keep the headers and cookies already set
+  (so `.response~www_authenticate = ...` goes before `error(401)`).
 - **Escaping:** `.response~encodeHTML(text)` for anything external you
   echo into HTML; also `encodeURIComponent`, `encodeURI`, `encodeForm`,
   and on the request `decodeURIComponent`, `decodeForm`.
