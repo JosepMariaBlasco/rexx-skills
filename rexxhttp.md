@@ -115,6 +115,16 @@ installation (it removes Apache too, unless `--keep-apache`):
 cd /usr/local/share/rexxhttp && rexx uninstall --yes
 ```
 
+These are the commands for Linux, run again on 1 December 2026. The
+other systems differ (not run here; `install/readme.md`, in the package,
+has the details): on **Windows** the package is installed with its
+graphical installer, `rexxhttp-education-setup.exe`, from the
+[releases](https://github.com/JosepMariaBlasco/rexxhttp-education/releases)
+of its repository, and removed with Uninstall, in the Start menu; on
+**macOS** the installer needs Homebrew, Apache listens on port 8080, and
+the copy of the uninstaller is in `share/rexxhttp` under the Homebrew
+prefix (`/opt/homebrew` on Apple silicon, `/usr/local` on Intel).
+
 The source viewer and the Markdown renderer highlight with the Rexx
 Parser that comes with ooRexx (`parser.cls`, r13570 or later): there is
 nothing to install apart.
