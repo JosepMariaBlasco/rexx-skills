@@ -22,6 +22,16 @@ and idioms for strings, stems, and line endings.
 
 Works with: Claude.
 
+[**oorexx-error-messages**](oorexx-error-messages.md) — For work on ooRexx
+itself: an error that ooRexx raises needs a message of its own in
+`rexxmsg.xml`, never a user-defined `.900` (bug #2203), also when code that
+raised its own `.900`s becomes part of ooRexx. Complements the committers'
+guide in RexxLA's maintenancedocs: choosing an existing message, numbering,
+raising it from C++, the native API and Rexx, the change of contract, the
+tests (`33.1`, not `33.001`), and the practical traps.
+
+Works with: Claude.
+
 [**oorexx-run**](oorexx-run.md) — Install and run ooRexx. Three choices:
 the tested 5.3.0 beta revision (the default), the latest beta build,
 or the 5.2.0 release; covers downloading the right `.deb` from SourceForge,
