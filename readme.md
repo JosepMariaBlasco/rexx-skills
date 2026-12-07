@@ -32,6 +32,17 @@ tests (`33.1`, not `33.001`), and the practical traps.
 
 Works with: Claude.
 
+[**oorexx-windows-ci**](oorexx-windows-ci.md) — For work on ooRexx itself
+from a machine without Windows: one GitHub Actions workflow, included in the
+skill, that builds ooRexx natively on `windows-latest` from SVN (MSVC, two
+minutes) and runs the official test suite (four minutes), at a revision or
+with a change that is not committed yet: a patch to main/trunk, to
+test/trunk or both. Runs without the change, twice, and with it go side by
+side and are compared group by group. Covers the inputs, reading the
+result, the baseline of the runners, and the traps.
+
+Works with: Claude.
+
 [**oorexx-run**](oorexx-run.md) — Install and run ooRexx. Three choices:
 the tested 5.3.0 beta revision (the default), the latest beta build,
 or the 5.2.0 release; covers downloading the right `.deb` from SourceForge,
