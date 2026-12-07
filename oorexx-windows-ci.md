@@ -24,7 +24,9 @@ suite.
 > **Tested** on 6 December 2026 with ooRexx 5.3.0 in development (SVN
 > r13831, r13843 and r13845) on GitHub's `windows-latest` (image
 > `windows-2025-vs2026` 20261129.326.1: Windows Server 10.0.26100, MSVC
-> 19.52, CMake 4.5.0, Ninja), in a public repository, five runs. The
+> 19.52, CMake 4.5.0, Ninja), in a public repository, five runs.
+> Several programs in `program`, one calling another: 7 December 2026,
+> one run. The
 > actions used: `actions/checkout@v7`, `actions/upload-artifact@v7`,
 > `actions/download-artifact@v8`.
 
@@ -79,7 +81,7 @@ gh api -X POST repos/$REPO/actions/workflows/windows-native.yml/dispatches \
 | `first` | Test groups to run first, by themselves: a regular expression on the groups' paths (`ole/OLEObject`, `bif/(CHARIN\|LINEIN)`). The answer you are after, in seconds. | |
 | `suite` | Run the suite (`-F 'inputs[suite]=false'` for the groups of `first` alone). | `true` |
 | `pattern` | Only the groups of the suite whose path matches. | `.` |
-| `program` | A Rexx program of your repository to run with each build (in a directory of its own, empty standard input, five minutes at most). | |
+| `program` | Rexx programs of your repository to run with each build, separated by spaces: each in its own directory, with empty standard input, five minutes at most. A directory named is copied whole but not run, so that a program can call the ones next to it: `-f 'inputs[program]=probes probes/main.rex'`. | |
 
 With no patch there is one run, `base`: ooRexx at that revision and its
 suite. With a patch there are three or four, each on a runner of its
@@ -129,7 +131,9 @@ Each run's artifact, `run-NAME`, holds `suite/results.csv` (and
 with status `ok`, `fail`, `timeout` or `noresult` (no totals: a crash;
 the exit status is at the end of the group's log); `suite/logs/`, one
 log per group, with each failure's test, line, expected and actual
-values; `cmake.log`, `make.log` and `program.log`.
+values; `cmake.log`, `make.log` and `program.log` (each program's
+output after a line `=== path`, and `exit status N` if it ended badly:
+124 is the time limit).
 
 **A group that is worse is a question, not an answer.** Read its log
 first. Each run is on a machine of its own, and a machine can have a bad
@@ -154,9 +158,11 @@ failures, no errors**, in four groups.
 The same seven are the baseline of
 [oorexx-bugs](https://github.com/JosepMariaBlasco/oorexx-bugs)'s Windows
 runs, which run the suite in one process. Seen failing now and then, in
-one run of several: `base/bif/BEEP`, `extensions/sockets` `Options`,
-`Select` and `Socket`, `extensions/platform/windows/ole/RexxProcess`,
-and the socket samples above.
+one run of several: `base/bif/BEEP`, `base/rexxutil/SysSearchPath`
+`TEST_SEARCHPATH_RELATIVE` (an empty string for the long path under
+`D:\w\suite`), `extensions/sockets` `Options`, `Select` and `Socket`,
+`extensions/platform/windows/ole/RexxProcess`, and the socket samples
+above.
 
 ## How long it takes
 
@@ -228,10 +234,40 @@ about 4 minutes.
 - **Two runs prove nothing.** A difference between one run without the
   change and one with it may be noise; that is what `again` is for.
 - **A program that waits for input hangs** until its time is up: the
-  program of `program` gets an empty standard input and five minutes.
+  programs of `program` get an empty standard input and five minutes
+  each. An empty input does not help `SysGetKey()`, which reads the
+  console, not standard input: it waits the five minutes (`exit status
+  124`), and the output until then is kept.
+- **A program can take the runner with it.** These programs run natively
+  on a real Windows: a probe that calls functions blindly to see what
+  they do calls `SysShutDownSystem()` too, and the job then neither ends
+  nor answers a cancel, nor leaves a log, until its own limit (90
+  minutes). The step's limit (twenty minutes) does not help there. A
+  probe that calls things blindly says where it may run, and leaves such
+  functions out.
 - **For symbols** (a PDB to read a dump with), building everything
   makes `rexx.exe`'s `rexx.pdb` overwrite the DLL's: build the target
   `rexx` alone.
+
+## Building something against that ooRexx
+
+The workflow builds ooRexx to run it; it installs nothing. A project
+that builds **against** ooRexx on Windows (a bridge, a native library)
+needs more, as one family member that does it in its own CI found:
+
+- **`cmake --install`, and Windows' flat layout.** ooRexx installs flat
+  on Windows: the binaries, `rexx.img` and the `.cls` files side by side,
+  the headers and `rexx.lib`/`rexxapi.lib` in `api/`. A build script
+  written for the layout of the portable builds wants them in
+  `PREFIX/bin`, `PREFIX/include` and `PREFIX/lib`: copy `api/*.h` and
+  `api/*.lib` there after the install.
+- **One bash script for every system.** Instead of `vswhere` and
+  `vcvars64.bat` in a `cmd` step, the action `ilammy/msvc-dev-cmd` puts
+  MSVC's environment into the job, and CMake with Ninja then runs from
+  Git Bash, as on Linux and macOS (1 min 40 s to 2 min 15 s with the
+  install).
+- **GNU tar in Git Bash takes `D:` for a host**: `tar -C "$RUNNER_TEMP"`
+  fails. Convert the path first, `cygpath -u`.
 
 ## The workflow
 
@@ -289,7 +325,7 @@ on:
         type: string
         default: '.'
       program:
-        description: A Rexx program of this repository to run with each build, or nothing
+        description: Rexx programs of this repository to run with each build, separated by spaces (a directory is copied whole, not run), or nothing
         type: string
         default: ''
 
@@ -329,9 +365,13 @@ jobs:
         run: |
           set -euo pipefail
           [[ $REV =~ ^([0-9]+|HEAD)$ ]] || { echo "bad revision: $REV"; exit 1; }
-          for f in "$MAIN_PATCH" "$TEST_PATCH" "$PROGRAM"; do
+          here() { [[ $1 =~ ^[A-Za-z0-9._/-]+$ && $1 != *..* && $1 != /* && $1 != . && $1 != ./ ]]; }
+          for f in "$MAIN_PATCH" "$TEST_PATCH"; do
             [ -z "$f" ] && continue
-            [[ $f =~ ^[A-Za-z0-9._/-]+$ && $f != *..* && $f != /* && -f $f ]] || { echo "no such file here: $f"; exit 1; }
+            here "$f" && [ -f "$f" ] || { echo "no such file here: $f"; exit 1; }
+          done
+          for f in $PROGRAM; do
+            here "$f" && [ -e "$f" ] || { echo "no such file or directory here: $f"; exit 1; }
           done
           [ "$REV" = HEAD ] && REV=$(svn info "$SVN" --show-item revision)
           # An export is not a working copy, so the build would call itself
@@ -361,7 +401,8 @@ jobs:
           if [ -n "$TEST_PATCH" ]; then
             cp -a "$S/suite-plain" "$S/suite-patched"; apply "$S/suite-patched" "$TEST_PATCH"; suite=patched
           fi
-          if [ -n "$PROGRAM" ]; then mkdir "$S/program" && cp "$PROGRAM" "$S/program/"; fi
+          # the programs keep their paths, so that one can call another
+          if [ -n "$PROGRAM" ]; then mkdir "$S/program" && cp -a --parents $PROGRAM "$S/program/"; fi
           run() { printf '{"name":"%s","build":"%s","suite":"%s"}' "$@"; }
           runs="[$(run base clean plain)"
           if [ $build$suite != cleanplain ]; then
@@ -491,12 +532,21 @@ jobs:
           echo "$W\\build\\bin" >> "$GITHUB_PATH"
           cp "$WB/build/cmake.log" "$WB/build/make.log" "$WB/out/"
           "$WB/build/bin/rexx.exe" -e 'parse source s; say s; say .RexxInfo~platform SysVersion()'
-      - name: The program
+      - name: The programs
         if: inputs.program != ''
         shell: bash
+        # Each program has five minutes; the step, twenty.  Neither helps if
+        # a program takes the machine with it (SysShutDownSystem()): then
+        # the job waits for its own limit.
+        timeout-minutes: 20
         run: |
-          cd "$WB/program"
-          timeout -k 10 300 rexx.exe "$(basename "$PROGRAM")" < /dev/null > "$WB/out/program.log" 2>&1 || echo "exit status $?" >> "$WB/out/program.log"
+          for p in $PROGRAM; do
+            [ -f "$WB/program/$p" ] || continue
+            echo "=== $p" >> "$WB/out/program.log"
+            ( cd "$WB/program/$(dirname "$p")" &&
+              timeout -k 10 300 rexx.exe "$(basename "$p")" < /dev/null >> "$WB/out/program.log" 2>&1 ) ||
+              echo "exit status $?" >> "$WB/out/program.log"
+          done
           cat "$WB/out/program.log"
       - name: The groups to run first
         if: inputs.first != ''
