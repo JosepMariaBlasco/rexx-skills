@@ -39,7 +39,8 @@ minutes) and runs the official test suite (four minutes), at a revision or
 with a change that is not committed yet: a patch to main/trunk, to
 test/trunk or both. Runs without the change, twice, and with it go side by
 side and are compared group by group. Covers the inputs, reading the
-result, the baseline of the runners, and the traps.
+result, the baseline of the runners, the traps, and what a project that
+builds against that ooRexx needs besides.
 
 Works with: Claude.
 

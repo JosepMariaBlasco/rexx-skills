@@ -26,8 +26,7 @@ suite.
 > `windows-2025-vs2026` 20261129.326.1: Windows Server 10.0.26100, MSVC
 > 19.52, CMake 4.5.0, Ninja), in a public repository, five runs.
 > Several programs in `program`, one calling another: 7 December 2026,
-> one run. The
-> actions used: `actions/checkout@v7`, `actions/upload-artifact@v7`,
+> r13854, one run. The actions used: `actions/checkout@v7`, `actions/upload-artifact@v7`,
 > `actions/download-artifact@v8`.
 
 ## What you need
