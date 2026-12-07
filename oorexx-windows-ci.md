@@ -251,22 +251,51 @@ about 4 minutes.
 ## Building something against that ooRexx
 
 The workflow builds ooRexx to run it; it installs nothing. A project
-that builds **against** ooRexx on Windows (a bridge, a native library)
-needs more, as one family member that does it in its own CI found:
+that builds **against** ooRexx on Windows (a bridge, a native library, a
+server module) needs more. What follows was not run by this workflow:
+it is what six projects of the same family found in their own CI on 7
+December 2026, with main/trunk r13851 to r13857, on `windows-latest`
+and `windows-2022`. Each takes the workflow's first half as it is (the
+`sources` job: the export on Linux, the level from the last-changed
+revision, a tarball as an artifact) and then installs.
 
-- **`cmake --install`, and Windows' flat layout.** ooRexx installs flat
-  on Windows: the binaries, `rexx.img` and the `.cls` files side by side,
-  the headers and `rexx.lib`/`rexxapi.lib` in `api/`. A build script
-  written for the layout of the portable builds wants them in
-  `PREFIX/bin`, `PREFIX/include` and `PREFIX/lib`: copy `api/*.h` and
-  `api/*.lib` there after the install.
+- **`cmake --install` gives the installer's layout.** With
+  `-DCMAKE_INSTALL_PREFIX=...` and `cmake --install`, ooRexx installs
+  flat on Windows: `rexx.exe`, the DLLs, `rexx.img` and the `.cls` files
+  at the top, the headers and `rexx.lib`/`rexxapi.lib` in `api/`. That
+  is the tree of SourceForge's installer: a project written for it
+  (`%OOREXX%\api`) needs no copying. A build script written for the
+  layout of the portable builds wants `PREFIX/bin`, `PREFIX/include` and
+  `PREFIX/lib`: copy `api/*.h` and `api/*.lib` there after the install.
 - **One bash script for every system.** Instead of `vswhere` and
-  `vcvars64.bat` in a `cmd` step, the action `ilammy/msvc-dev-cmd` puts
-  MSVC's environment into the job, and CMake with Ninja then runs from
-  Git Bash, as on Linux and macOS (1 min 40 s to 2 min 15 s with the
-  install).
+  `vcvars64.bat` in a `cmd` step (which works too), the action
+  `ilammy/msvc-dev-cmd` puts MSVC's environment into the job, and CMake
+  with Ninja then runs from Git Bash, as on Linux and macOS. Build and
+  install: 1 min 40 s to 2 min 30 s on Windows; `-DBUILD_DOCS=OFF` if the
+  project adds nothing to it. One project caches the installed tree by
+  revision: 2 to 4 s from the cache.
 - **GNU tar in Git Bash takes `D:` for a host**: `tar -C "$RUNNER_TEMP"`
-  fails. Convert the path first, `cygpath -u`.
+  fails. Convert the path first, `cygpath -u`. (Two projects lost a run
+  to it.)
+- **Build on the image of the jobs that use the tree**, if it travels
+  as an artifact: the MSVC runtime the build needs is then the one the
+  test runner has. A `runner` input does it.
+- **`rxapi` and the artifact.** `rexx.exe -v` in the installed tree
+  starts `rxapi` from it. One project kills it (`taskkill //F //IM
+  rxapi.exe`) before `upload-artifact`, so that no file of the tree is
+  held open; whether the upload fails without it was not measured.
+- **ooRexx's own Windows installer, from trunk**, for a project that
+  tests its installer beside ooRexx's: two projects tried. The target
+  `nsis_installer` fails at once (its `cpack.nsi` lists `rexxutil.dll`,
+  no longer built); `nsis_template_installer` is the one to use. It
+  needs `-DDOC_SOURCE_DIR` with every PDF that `CMakeLists.txt` names
+  (placeholder files do), and an NSIS that the runners do not have: one
+  with long strings and the plugins `LockedList` and `ooRexxProcess`.
+  One project got it built in CI, 2 min 15 s with the build, with the
+  NSIS of ooRexx's build-utilities (`wintools1.2.0/Nsis_longStrings.zip`)
+  and `ooRexxProcess.dll` from `ooRexx-build-utils-1.2.0-windows.zip`,
+  passed as `-DNSIS_EXECUTABLE`. The other found it not worth it, and
+  copies the trunk build over SourceForge's newest installer.
 
 ## The workflow
 
