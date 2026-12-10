@@ -35,12 +35,13 @@ Works with: Claude.
 [**oorexx-windows-ci**](oorexx-windows-ci.md) — For work on ooRexx itself
 from a machine without Windows: one GitHub Actions workflow, included in the
 skill, that builds ooRexx natively on `windows-latest` from SVN (MSVC, two
-minutes) and runs the official test suite (four minutes), at a revision or
-with a change that is not committed yet: a patch to main/trunk, to
+minutes; 64 or 32 bits) and runs the official test suite (four minutes), at
+a revision or with a change that is not committed yet: a patch to main/trunk, to
 test/trunk or both. Runs without the change, twice, and with it go side by
 side and are compared group by group. Covers the inputs, reading the
 result, the baseline of the runners, the traps, and what a project that
-builds against that ooRexx needs besides.
+builds against that ooRexx needs besides (an extension that ooRexx also
+ships: the trap of LoadLibrary).
 
 Works with: Claude.
 

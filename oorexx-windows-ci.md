@@ -26,7 +26,8 @@ suite.
 > `windows-2025-vs2026` 20261129.326.1: Windows Server 10.0.26100, MSVC
 > 19.52, CMake 4.5.0, Ninja), in a public repository, five runs.
 > Several programs in `program`, one calling another: 7 December 2026,
-> r13854, one run. The actions used: `actions/checkout@v7`, `actions/upload-artifact@v7`,
+> r13854, one run. 32-bit (`arch` `x86`): 10 December 2026, r13948,
+> one run, the whole suite. The actions used: `actions/checkout@v7`, `actions/upload-artifact@v7`,
 > `actions/download-artifact@v8`.
 
 ## What you need
@@ -81,6 +82,7 @@ gh api -X POST repos/$REPO/actions/workflows/windows-native.yml/dispatches \
 | `suite` | Run the suite (`-F 'inputs[suite]=false'` for the groups of `first` alone). | `true` |
 | `pattern` | Only the groups of the suite whose path matches. | `.` |
 | `program` | Rexx programs of your repository to run with each build, separated by spaces: each in its own directory, with empty standard input, five minutes at most. A directory named is copied whole but not run, so that a program can call the ones next to it: `-f 'inputs[program]=probes probes/main.rex'`. | |
+| `arch` | `x64` (64-bit) or `x86` (32-bit, MSVC's x86 compiler). Every run of one dispatch is built for the same one; for both, start two runs. | `x64` |
 
 With no patch there is one run, `base`: ooRexx at that revision and its
 suite. With a patch there are three or four, each on a runner of its
@@ -163,6 +165,12 @@ one run of several: `base/bif/BEEP`, `base/rexxutil/SysSearchPath`
 `extensions/platform/windows/ole/RexxProcess`, and the socket samples
 above.
 
+**32-bit** (`x86`, r13948, 445 groups, 26,811 tests): the same seven
+failures in the same four groups, and `SysSearchPath`'s
+`TEST_SEARCHPATH_RELATIVE` of the list above; `rexx -v` says
+`Addressing mode: 32`. The build took 2 min 10 s and the suite 4 min 25 s,
+as on 64 bits.
+
 ## How long it takes
 
 About **8 to 10 minutes** from the dispatch to the comparison, whatever
@@ -178,6 +186,10 @@ about 4 minutes.
   to copies, and hands everything over as one artifact. It runs in a
   `debian:bookworm` container, and retries `apt-get`: on 11 November
   2026 Ubuntu's archives could not be reached from the runners.
+- **One revision for every run.** `HEAD` is turned into a number once,
+  in that job, and every run builds the same export: a commit to SVN
+  during the run reaches none of them. The comparison's title names the
+  revision (and the architecture).
 - **The build gets its revision.** An `svn export` is not a working
   copy, so the build would call itself r0, and the Rexx Parser that
   comes with ooRexx refuses to load on r0. The job asks SVN for the
@@ -185,9 +197,9 @@ about 4 minutes.
   last-changed-revision`) and passes it with `-DORX_BLD_LVL=`, which
   CMake takes since r13703; for older revisions it is also written into
   `CMakeLists.txt`. `rexx -v` in the job's log shows it.
-- **MSVC** is found with `vswhere.exe`, and `vcvars64.bat` is called in
-  the same `cmd` step as CMake: its environment does not reach the next
-  step. Nothing is installed. Generator **Ninja**, which comes with
+- **MSVC** is found with `vswhere.exe`, and `vcvars64.bat` (`vcvars32.bat`
+  for `x86`) is called in the same `cmd` step as CMake: its environment
+  does not reach the next step. Nothing is installed. Generator **Ninja**, which comes with
   Visual Studio and builds in parallel (NMake took 4 min 45 s for the
   same build); `-DBUILD_DOCS=OFF`. No installer is built, so no NSIS.
 - **A short path**, `D:\w`: tests build file names up to the path limit
@@ -296,6 +308,21 @@ revision, a tarball as an artifact) and then installs.
   and `ooRexxProcess.dll` from `ooRexx-build-utils-1.2.0-windows.zip`,
   passed as `-DNSIS_EXECUTABLE`. The other found it not worth it, and
   copies the trunk build over SourceForge's newest installer.
+- **An extension that ooRexx also ships: the trap of LoadLibrary.**
+  Windows looks for a DLL in the directory of `rexx.exe` before `PATH`.
+  Since r13722 ooRexx builds and installs its own `oosockets.dll` and
+  `oosockets.cls` next to `rexx.exe`, so a test of a working copy of
+  ooSockets loaded ooRexx's DLL, not the one just built (found on r13807,
+  4 December 2026). ooSockets removes those two files from the tree
+  before testing its own. The same holds for any extension that ooRexx
+  ships as well.
+- **The extension tested two ways**, as ooSockets does in its CI
+  ([`JosepMariaBlasco/oosockets`](https://github.com/JosepMariaBlasco/oosockets),
+  `.github/workflows/ci.yml` and `intree.yml`, `scripts/get-oorexx.sh`):
+  its working copy against the ooRexx just built, and its copy inside
+  ooRexx's own tree, built and tested by ooRexx's build. Both on 64 and
+  32 bits (MSVC x86), every run; a first job names the two revisions,
+  and every other job builds those.
 
 ## The workflow
 
@@ -306,8 +333,9 @@ revision, a tarball as an artifact) and then installs.
 # Builds ooRexx on windows-latest from SVN (main/trunk at a revision, MSVC)
 # and runs the official suite (test/trunk at the same revision), one process
 # per test group.  With a patch to main/trunk, to test/trunk or both (files
-# of this repository, made with `svn diff` or `git diff`), it also builds and
-# runs with the change, and compares, group by group:
+# of this repository, made with `svn diff` or `git diff`, or a directory of
+# them, applied in the order of their names), it also builds and runs with
+# the change, and compares, group by group:
 #
 #   base        ooRexx as it is, the suite as it is
 #   again       the same once more: what differs from base is noise
@@ -333,11 +361,11 @@ on:
         type: string
         default: 'HEAD'
       main_patch:
-        description: A patch to main/trunk (a file of this repository), or nothing
+        description: A patch to main/trunk (a file of this repository, or a directory whose *.patch files apply in order), or nothing
         type: string
         default: ''
       test_patch:
-        description: A patch to test/trunk (a file of this repository), or nothing
+        description: A patch to test/trunk (a file of this repository, or a directory whose *.patch files apply in order), or nothing
         type: string
         default: ''
       first:
@@ -356,6 +384,11 @@ on:
         description: Rexx programs of this repository to run with each build, separated by spaces (a directory is copied whole, not run), or nothing
         type: string
         default: ''
+      arch:
+        description: x64 (64-bit) or x86 (32-bit)
+        type: choice
+        options: [x64, x86]
+        default: x64
 
 permissions:
   contents: read
@@ -396,7 +429,8 @@ jobs:
           here() { [[ $1 =~ ^[A-Za-z0-9._/-]+$ && $1 != *..* && $1 != /* && $1 != . && $1 != ./ ]]; }
           for f in "$MAIN_PATCH" "$TEST_PATCH"; do
             [ -z "$f" ] && continue
-            here "$f" && [ -f "$f" ] || { echo "no such file here: $f"; exit 1; }
+            here "$f" && [ -e "$f" ] || { echo "no such file or directory here: $f"; exit 1; }
+            [ -f "$f" ] || ls "$f"/*.patch > /dev/null 2>&1 || { echo "no *.patch in $f"; exit 1; }
           done
           for f in $PROGRAM; do
             here "$f" && [ -e "$f" ] || { echo "no such file or directory here: $f"; exit 1; }
@@ -413,8 +447,12 @@ jobs:
           svn export -q -r "$REV" "$SVN/test/trunk" "$S/suite-plain"
           # CMake takes -DORX_BLD_LVL since r13703; before, it is written in
           sed -i "s/^set (ORX_BLD_LVL 0)/set (ORX_BLD_LVL $LVL)/" "$S/main-clean/CMakeLists.txt"
-          apply() {   # apply DIR PATCH: an svn diff (-p0) or a git diff (-p1)
-            local p
+          apply() {   # apply DIR PATCH: an svn diff (-p0) or a git diff (-p1), or a directory of them
+            local p q
+            if [ -d "$2" ]; then
+              for q in "$2"/*.patch; do echo "applying $q"; apply "$1" "$q"; done
+              return
+            fi
             for p in 0 1; do
               if patch -p$p -d "$1" --dry-run -f -s < "$2" > /dev/null 2>&1; then
                 patch -p$p -d "$1" -f < "$2"; return
@@ -518,6 +556,7 @@ jobs:
         run: ${{ fromJSON(needs.sources.outputs.runs) }}
     name: ${{ matrix.run.name }}
     env:
+      ARCH: ${{ inputs.arch }}
       BUILD: ${{ matrix.run.build }}
       SUITE: ${{ matrix.run.suite }}
       FIRST: ${{ inputs.first }}
@@ -543,7 +582,9 @@ jobs:
         shell: cmd
         run: |
           for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath`) do set VSDIR=%%i
-          call "%VSDIR%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          set VCVARS=vcvars64.bat
+          if "%ARCH%"=="x86" set VCVARS=vcvars32.bat
+          call "%VSDIR%\VC\Auxiliary\Build\%VCVARS%" || exit /b 1
           set /p LVL=<%W%\tools\level.txt
           set GEN=Ninja
           where ninja >nul 2>&1 || set GEN=NMake Makefiles
@@ -559,7 +600,7 @@ jobs:
         run: |
           echo "$W\\build\\bin" >> "$GITHUB_PATH"
           cp "$WB/build/cmake.log" "$WB/build/make.log" "$WB/out/"
-          "$WB/build/bin/rexx.exe" -e 'parse source s; say s; say .RexxInfo~platform SysVersion()'
+          "$WB/build/bin/rexx.exe" -e 'parse source s; say s; say .RexxInfo~platform .RexxInfo~architecture SysVersion()'
       - name: The programs
         if: inputs.program != ''
         shell: bash
@@ -603,6 +644,7 @@ jobs:
     timeout-minutes: 10
     env:
       REV: ${{ needs.sources.outputs.rev }}
+      ARCH: ${{ inputs.arch }}
       MAIN_PATCH: ${{ inputs.main_patch }}
       TEST_PATCH: ${{ inputs.test_patch }}
     steps:
@@ -625,7 +667,7 @@ jobs:
           show = lambda r: '%s, %s tests, %s failures, %s errors' % key(r) if r else 'not run'
           bad = lambda r: int(r['failures'] or 0) + int(r['errors'] or 0) if r['status'] in ('ok', 'fail') else 10**9
           e = os.environ
-          print('## ooRexx r%s on Windows%s%s\n' % (e['REV'],
+          print('## ooRexx r%s on Windows (%s)%s%s\n' % (e['REV'], e.get('ARCH') or 'x64',
                 ', main/trunk with `%s`' % e['MAIN_PATCH'] if e['MAIN_PATCH'] else '',
                 ', test/trunk with `%s`' % e['TEST_PATCH'] if e['TEST_PATCH'] else ''))
           worse = []
