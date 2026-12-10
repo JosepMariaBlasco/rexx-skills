@@ -89,7 +89,7 @@ Covers checking out the sources over svn-https, the official build scripts
 and their highlighting companions (`hldocprep`, `hldoc2pdf`, `hldoc2HTML`)
 with the Rexx Parser, the `docpath` layout for a book of your own,
 rebuilding after an edit, and the traps that bite
-(the wrong `highlight.rex` shortcut, old highlighted XML, the stock `doc2HTML` on Linux).
+(the wrong `highlight.rex` shortcut, old highlighted XML, the stock `doc2HTML` on Linux before docs r13941).
 
 Works with: Claude.
 

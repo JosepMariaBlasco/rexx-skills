@@ -30,7 +30,10 @@ official books (cover, colours, admonitions).
 > ooRexx 5.3.0 r13704 (SourceForge's `.deb`) and `tools/bldoc_orx` at
 > SVN r13721 (last changed in r13597), with the parser of ooRexx alone:
 > the two RexxHTTP books (58 and 40 pages of PDF, 146 and 58 HTML
-> pages), with no errors.
+> pages), with no errors. The stock `docprep` + `doc2HTML` on 10 December
+> 2026 with ooRexx 5.3.0 r13900 (SourceForge's `.deb`) and
+> `tools/bldoc_orx` at SVN r13941: `rxmath` (46 HTML pages), with the
+> Common Content's 5 CSS files and 121 images copied.
 >
 > **Requires `oorexx-run`** (the whole toolchain runs on ooRexx). If a
 > book builds railroad diagrams from EBNF, that is a separate step: see
@@ -151,11 +154,14 @@ pdfinfo pdf_files/<book>.pdf | grep Pages
 pdftoppm -png -r 80 -f 10 -l 10 pdf_files/<book>.pdf page   # look at a page with code
 ```
 
-**Without highlighting**, the official pair still works from the same
-sources: `rexx docprep <book>` then `rexx doc2pdf`. For HTML on Linux,
-use `hldoc2HTML` even then: the stock `doc2HTML` looks for the Common
-Content in `ooRexx` while the folder is `oorexx`, copies nothing
-("0 files copied"), and the book comes out with no stylesheet at all.
+**Without highlighting**, the official scripts still work from the same
+sources: `rexx docprep <book>`, then `rexx doc2pdf` or `rexx doc2HTML`.
+Before docs r13941 (Documentation #399, 10 December 2026), `doc2HTML`
+looked for the Common Content in `ooRexx` while the folder is `oorexx`:
+on Linux it copied nothing ("Unknown source object ... check spelling",
+"0 files copied") and the book came out with no stylesheet. With a
+`tools/bldoc_orx` older than r13941, use `hldoc2HTML` for HTML on Linux
+instead.
 
 ## Marking listings for highlighting
 
