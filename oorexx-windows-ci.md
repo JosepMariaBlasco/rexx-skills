@@ -217,12 +217,11 @@ about 4 minutes.
   standard input is (`CHARIN`'s `TEST_CHARIN_SYNTAX_1`), and a command
   that a test runs (`cmd.exe`) otherwise reads the runner's own input,
   the list of groups.
-- **The two `SysFileTree` groups in the same queue.**
-  `rexxutil/SysFileTree.testGroup` runs the tests of
-  `rexxutil/platform/windows/SysFileTree.testGroup` too, and one of them
-  works on a file of the current directory, which all groups share:
-  side by side, either failed now and then. The first takes over two
-  minutes; a group has five.
+- **The two `SysFileTree` groups in the same queue.** One test of
+  `rexxutil/platform/windows/SysFileTree.testGroup` and one of
+  `rexxutil/SysFileTree.testGroup` work on a file of the current
+  directory, which all groups share: side by side, either failed now and
+  then. The Windows one takes over two minutes; a group has five.
 - **The groups that share state through `rxapi`** (`API/classic/CLASSIC`,
   `API/oo/FUNCTION`, `rexxutil/Macrospace`) run last, one after another.
 - **`compare` runs under `shell: bash`**: the script is piped into
@@ -240,6 +239,15 @@ about 4 minutes.
   and `SysSearchPath`'s `TEST_SEARCHPATH_RELATIVE`, which looks at every
   file of the current directory, fails on it. Here every run starts
   from a fresh copy, and the groups of `first` have a copy of their own.
+- **Each group runs as its own file** (`rexx GROUP.testGroup`, with
+  `framework` in `PATH`), not as `testOORexx.rex -R DIR -f NAME`: `-f`
+  searches the subdirectories of `-R` too, so `base/rexxutil/SysFileTree`
+  also ran `base/rexxutil/platform/windows/SysFileTree` (on Windows, a
+  real one: 120 to 200 s for the pair; run apart, 1 s and 135 s, run
+  49133076008 on r14032), and `samples/samples`
+  ran `samples/windows/samples`. Only `SUITE_OPTIONS`, which are
+  testOORexx's options, still go that way. (Found by another chain's CI,
+  13/12/2026.)
 - **Copies in directories with names of the same length**, for the same
   reason as the short path.
 - **Two runs prove nothing.** A difference between one run without the
@@ -491,8 +499,8 @@ jobs:
           #   PATTERN  only the groups whose path matches (grep -E)
           # A queue per directory, JOBS queues at a time: tests write files
           # next to themselves.  The Windows SysFileTree group joins the queue
-          # of rexxutil/, whose SysFileTree group runs the same tests, one of
-          # them on a file of the current directory.  The groups of $SERIAL
+          # of rexxutil/: one test of each SysFileTree group works on a file
+          # of the current directory.  The groups of $SERIAL
           # share state through rxapi: they run last, one after another.
           set -u
           REXX=${1:?}; SUITE=${2:?}; OUT=${3:?}; JOBS=${4:-2}; TMO=${5:-300}; PAT=${6:-.}
@@ -514,8 +522,12 @@ jobs:
             g=$1; log="$OUT/logs/${g//\//_}.log"; t0=$(date +%s)
             # stdin empty: some tests depend on what it is, and a command that
             # a test runs must not read the list of groups (cmd.exe does)
-            "$TOOLS/timeout" -k 10 "$TMO" "$TOOLS/env" PATH="$TESTPATH" "$REXX" testOORexx.rex \
-              -R "$(dirname "$g")" -f "$(basename "$g" .testGroup)" -U ${SUITE_OPTIONS:-} > "$log" 2>&1 < /dev/null
+            # the group file itself, with the framework in PATH: testOORexx.rex's
+            # -R DIR -f NAME also runs a group of the same name below DIR
+            # (SysFileTree, samples); only $SUITE_OPTIONS (testOORexx's) need it
+            if [ -n "${SUITE_OPTIONS:-}" ]; then set -- testOORexx.rex -R "$(dirname "$g")" -f "$(basename "$g" .testGroup)" -U $SUITE_OPTIONS
+            else set -- "$g"; fi
+            "$TOOLS/timeout" -k 10 "$TMO" "$TOOLS/env" PATH="$TESTPATH" "$REXX" "$@" > "$log" 2>&1 < /dev/null
             rc=$?; t1=$(date +%s)
             ran=$(grep -m1 '^Tests ran:' "$log" | awk '{print $3}')
             asr=$(grep -m1 '^Assertions:' "$log" | awk '{print $2}')
