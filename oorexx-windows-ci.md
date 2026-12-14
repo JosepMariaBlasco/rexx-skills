@@ -275,9 +275,12 @@ that builds **against** ooRexx on Windows (a bridge, a native library, a
 server module) needs more. What follows was not run by this workflow:
 it is what six projects of the same family found in their own CI on 7
 December 2026, with main/trunk r13851 to r13857, on `windows-latest`
-and `windows-2022`. Each takes the workflow's first half as it is (the
-`sources` job: the export on Linux, the level from the last-changed
-revision, a tarball as an artifact) and then installs.
+and `windows-2022`, and what BSF4ooRexx (the Java bridge, which builds
+a JNI library against ooRexx and runs its own groups) found on 14
+December 2026, with r14068, on `windows-latest` and `macos-latest`. Each
+takes the workflow's first half as it is (the `sources` job: the export
+on Linux, the level from the last-changed revision, a tarball as an
+artifact) and then installs.
 
 - **`cmake --install` gives the installer's layout.** With
   `-DCMAKE_INSTALL_PREFIX=...` and `cmake --install`, ooRexx installs
@@ -297,6 +300,16 @@ revision, a tarball as an artifact) and then installs.
 - **GNU tar in Git Bash takes `D:` for a host**: `tar -C "$RUNNER_TEMP"`
   fails. Convert the path first, `cygpath -u`. (Two projects lost a run
   to it.)
+- **With Git Bash's path conversion off, give native programs Windows
+  paths.** A project that calls `cl`, `javac @list` and the like from
+  Git Bash turns the conversion off (`MSYS2_ARG_CONV_EXCL='*'`), so that
+  `/O2` or `@list` is not rewritten as a path. Then every native program
+  gets `/d/a/...` as it is, and fails on it: Git for Windows' own `curl`
+  is one (`curl: (23) client returned ERROR on write`). Give such
+  programs `cygpath -m` paths (`D:/a/...`).
+- **Git Bash has a `link` of its own** (coreutils' `link`, which makes a
+  hard link), found before MSVC's `link.exe` in `PATH`. Let `cl` call
+  the linker (`cl ... -LD ... -link ...`) instead of calling `link`.
 - **Build on the image of the jobs that use the tree**, if it travels
   as an artifact: the MSVC runtime the build needs is then the one the
   test runner has. A `runner` input does it.
@@ -324,6 +337,18 @@ revision, a tarball as an artifact) and then installs.
   4 December 2026). ooSockets removes those two files from the tree
   before testing its own. The same holds for any extension that ooRexx
   ships as well.
+- **A DLL copied under a second name is a second module** on Windows,
+  with state of its own: loaded by both names, a program gets two copies
+  of the library. On Linux and macOS a symbolic link gives the same
+  library back. A test that loads a library by an old name as well as
+  the new one cannot pass on Windows that way.
+- **macOS, if the same script runs there**: `/bin/bash` is 3.2, where
+  `"${a[@]}"` of an empty array fails under `set -u`; `/usr/bin/env` is
+  protected by the system and drops `DYLD_LIBRARY_PATH` from what it
+  starts (call the program directly, or set the variable in a wrapper
+  that is not a protected binary); there is no GNU `timeout` (`brew
+  install coreutils` gives `gtimeout`). Once, `macos-latest` found no
+  runner in 17 minutes and the job was cancelled.
 - **The extension tested two ways**, as ooSockets does in its CI
   ([`JosepMariaBlasco/oosockets`](https://github.com/JosepMariaBlasco/oosockets),
   `.github/workflows/ci.yml` and `intree.yml`, `scripts/get-oorexx.sh`):
