@@ -140,7 +140,12 @@ If ch == "#" & i > 1 & text[i - 1] == " " Then ...
 If ch == "#", i > 1, text[i - 1] == " " Then ...
 ```
 
-Two conditions make the comma behave as short-circuit AND, and both
+`|` has the same problem, and no comma form: `If v == .nil | v~strip ==
+"" Then` raises error 97.1 when `v` is `.nil`. Settle the first case
+before asking the second: `If v == .nil Then v = ""`, and then
+`If v~strip == "" Then`.
+
+Three conditions make the comma behave as short-circuit AND, and all
 must hold:
 
 1. **Top level only** — not inside parentheses. `If a, b Then` is AND;
@@ -164,10 +169,19 @@ must hold:
    Keep the whole comma-guard on ONE logical line. If it is too long,
    do not break it with `-`; restructure (compute a boolean into a
    variable first, or nest `If a Then If b Then ...`).
+3. **Not in an assignment.** `x = (a >= 1), (a <= 2)` is not an AND: it
+   silently makes `x` an array of two items. Error 34 comes later, where
+   `x` is used as a logical value. Write `x = (a >= 1) & (a <= 2)`.
 
 ### 4. There is no `main` routine
 
 The prolog (code before the first `::directive`) is the entry point.
+
+So no directive can go above it, not even `::OPTIONS`, which looks like
+a setting for the top of the file. With `::OPTIONS DIGITS 18` before the
+code, error 99.916 (*Unrecognized directive instruction*) points at the
+first line of **code**, not at the `::OPTIONS`. Directives go after the
+prolog.
 
 ### 5. Loop Until evaluates at the end
 
@@ -183,7 +197,7 @@ Say foo        -- prints "FOO" (not an error)
 
 Use `Signal On Novalue` to trap this during development.
 
-### 7. EXPOSE and variable scoping in methods
+### 7. EXPOSE and variable scoping in methods and routines
 
 Methods do not see the caller's variables. Instance variables must
 be explicitly exposed:
@@ -202,6 +216,18 @@ Don't write a plain getter or setter this way: `::Method name; Expose
 name; Return name` is exactly what `::Attribute name Get` generates
 for you. Reach for `Expose` when the method does more than relay an
 attribute — like the increment above.
+
+A `::Routine` does not see the variables of the prolog either, and it
+cannot expose them: pass them as arguments. There is no error. A
+variable that was not passed evaluates to its own name, and the program
+goes on as if the value had never been given:
+
+```rexx
+order = "amount"
+Call List                -- order is not passed
+::Routine List
+  Say order              -- prints "ORDER"
+```
 
 ### 8. Assignment operators are pure syntactic expansion
 
@@ -306,6 +332,121 @@ exit
 For a repeatable sequence inside a routine, seed inside the
 routine, on every call (or pass the random values to it as
 arguments).
+
+### 15. A literal next to a parenthesis is a function call
+
+`"text"(expr)`, with no blank between them, calls a function named
+`text`. It does not concatenate:
+
+```rexx
+Say "Found <b>"(n - 1)"</b> rows"     -- WRONG: error 43.1, Could not
+                                      -- find routine "Found <b>"
+Say "Found <b>"||(n - 1)"</b> rows"   -- RIGHT
+
+m = n - 1
+Say "Found <b>"m"</b> rows"           -- RIGHT
+```
+
+The error comes only when the line runs, so it can sleep for a long
+time in a branch that is seldom taken, such as the one that builds an
+error message. This finds the candidates (some may be intended calls):
+`grep -nE "[\"'][(]" file`.
+
+### 16. A comment line between continued lines ends the clause
+
+A `-` or `,` continues onto the **next line**, whatever that line holds.
+If it holds only a comment (or nothing), the clause ends there. What
+follows is a clause of its own, and an expression alone in a clause is
+a **command**, sent to the shell:
+
+```rexx
+where = "WHERE a = 1" -
+  /* only the open ones */
+  "AND b = 2"
+-- where is "WHERE a = 1", and "AND b = 2" has run as a command:
+-- /bin/sh: 1: AND: not found
+```
+
+The program does not stop: it goes on with a truncated string. Put the
+comment before the clause, or at the end of a line, after the `-`
+(`"WHERE a = 1" - -- only the open ones`). A comment of its own line
+works only if a `-` follows it (`/* only the open ones */ -`).
+
+If a change to a string built over several lines "has no effect", or
+the shell says `not found`, look for this.
+
+### 17. `d~name = v` stores the key in uppercase
+
+In a `.Directory` or a `.StringTable`, `d~name = v` stores the entry
+`NAME`, because message names are uppercase. `d["name"]` is another
+entry:
+
+```rexx
+d = .Directory~new
+d~color = "red"
+Say d["color"]         -- The NIL object
+Say d["COLOR"]         -- red
+d["size"] = 5
+Say d~size             -- The NIL object
+```
+
+And if the class has a method of that name, `d~name` runs the method:
+
+```rexx
+d~items = "a b c"      -- stores the entry ITEMS
+Say d~items            -- 3: the number of entries, not "a b c"
+```
+
+There is no error in either case, only `.nil` or an unexpected value.
+Use `[]` to store **and** to read whenever a key comes from data, is in
+lowercase, or may be the name of a method (`items`, `index`, `class`,
+`copy`, `string`...).
+
+### 18. `NUMERIC DIGITS` is 9, and `::OPTIONS DIGITS` covers one package
+
+With numbers of 10 digits or more, arithmetic is rounded, and `=`
+compares rounded values:
+
+```rexx
+Say 1870919800 + 389700           -- 1.87130950E+9
+Say 12345678901 = 12345678902     -- 1 (true!)
+```
+
+`::OPTIONS DIGITS 18` solves it, but only for the file it is in. The
+files loaded with `::REQUIRES` do not inherit it: **each `.cls` that
+does such arithmetic needs its own**. Tests with small amounts do not
+show the problem.
+
+### 19. `dataType("W")` is not "only digits"
+
+It asks whether the **value** is a whole number, however it is written:
+
+```rexx
+Say "1600.00"~dataType("W")       -- 1
+Say "1e3"~dataType("W")           -- 1
+Say " 12 "~dataType("W")          -- 1
+Say "-3"~dataType("W")            -- 1
+Say "12.5"~dataType("W")          -- 0
+```
+
+To validate an input field that must hold only digits:
+`v \== "" & v~verify("0123456789") == 0`.
+
+### 20. A stem tail that is also a variable is replaced by its value
+
+In `total.type.n`, both `type` and `n` are variables. A tail meant as a
+fixed name works only while no variable of that name has a value:
+
+```rexx
+total. = 0
+total.type.net = 5     -- net has no value: the tail is NET
+net = 1200             -- later, for another purpose
+Say total.type.net     -- 0: now it is the tail 1200
+```
+
+There is no error: the value goes to one entry and is read from another.
+For fixed names, use a `.Directory` with `[]` and quoted keys, or a tail
+that cannot be a variable, because it starts with a digit (`total.type.0net`).
 
 ---
 
